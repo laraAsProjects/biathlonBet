@@ -309,7 +309,7 @@ const server = http.createServer(async (req, res) => {
       const ip = clientIp(req);
       if (tooManyAttempts(ip)) return send(res, 429, "Too many attempts");
       const body = await readBody(req).catch(() => null);
-      if (!body || !safeEqual(body.password || "", config.password)) { noteFailure(ip); return send(res, 401, "Wrong password"); }
+      if (!body || !safeEqual(String(body.password || "").trim(), String(config.password).trim())) { noteFailure(ip); return send(res, 401, "Wrong password"); }
       return send(res, 204, "", { "Set-Cookie": cookie(req, "bb_auth", sign("auth." + pwTag())) });
     }
 
