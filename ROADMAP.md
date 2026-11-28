@@ -6,4 +6,4 @@ Status: Claude-Notizen, von Lara ungeprüft (steps discussed with Lara on 28.11.
 2. Move it to Lara's server once it's ready (admin #3); see README → Server.
 3. Results automatically from the official IBU result PDFs (public, about 20 min after the race): podium and bonus answers (misses, ski/range/shooting time) filled in, you just confirm.
 4. Optional: only athletes who are on the official start list can be picked.
-5. Later: GitHub (public code), only when Lara says so.
+5. GitHub: public repo `laraAsProjects/biathlonBet` (since 28.11.2026).
