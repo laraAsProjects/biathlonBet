@@ -5,12 +5,14 @@
   --sky-low: #2d4c82;
   --accent: #8fd0ff;  /* icy blue (was gold) */
   --on-accent: #0b1838;
+  --btn: #5f97c2;     /* calmer blue for filled buttons */
+  --on-btn: #f4f8ff;
   --cream: #fff8e6;
   --card: rgba(9, 16, 44, .72);
   --line: rgba(255, 255, 255, .16);
   --muted: #b7c0d8;
   --hit: #7be3a0;
-  --near: #f5c46b;
+  --near: #ff9f43;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -43,7 +45,7 @@ input:focus { border-color: var(--accent); }
 #login input { width: min(64vw, 260px); border-radius: 999px; font-size: 18px; padding: 12px 16px; }
 #login button, .row button {
   min-width: 50px; border-radius: 999px; border: 0; font-size: 18px; cursor: pointer; padding: 0 16px;
-  background: var(--accent); color: var(--on-accent);
+  background: var(--btn); color: var(--on-btn);
 }
 .shake { animation: shake .4s; }
 @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
@@ -64,8 +66,9 @@ input:focus { border-color: var(--accent); }
   border-top: 1px solid var(--line);
 }
 #tabs[hidden] { display: none; }
-#tabs a { display: grid; justify-items: center; font-size: 22px; text-decoration: none; color: var(--muted); padding: 2px 10px; }
+#tabs a { display: grid; justify-items: center; gap: 2px; font-size: 22px; text-decoration: none; color: var(--muted); padding: 2px 10px; }
 #tabs a span { font-size: 12px; }
+#tabs svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a.on { color: var(--accent); }
 #toast {
   position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5;
@@ -93,10 +96,10 @@ button.big.on { border-color: var(--accent); }
 }
 .event .race:first-of-type { border-top: 0; }
 .event .race.past { opacity: .7; }
-.when { color: var(--muted); font-size: 14px; }
+.when { color: #d6deef; font-size: 14px; }
 .st { display: flex; gap: 4px; }
 .chip { font-size: 13px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; background: rgba(255, 255, 255, .1); }
-.chip.todo { background: var(--accent); color: var(--on-accent); }
+.chip.todo { background: rgba(143, 208, 255, .22); }
 .chip.ok { background: rgba(123, 227, 160, .18); color: var(--hit); }
 .chip.live { background: rgba(255, 120, 120, .2); color: #ffb0b0; }
 .chip.done { background: rgba(123, 227, 160, .25); color: var(--hit); }
@@ -123,21 +126,21 @@ details.more > summary { padding: 8px 4px; }
 .pick li.none { color: var(--muted); cursor: default; font-size: 14px; }
 .bonus { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .bonus .q { margin: 0 0 8px; line-height: 1.35; }
-.tag { background: var(--accent); color: var(--on-accent); border-radius: 6px; padding: 1px 7px; font-size: 13px; font-weight: bold; }
+.tag { background: var(--btn); color: var(--on-btn); border-radius: 6px; padding: 1px 7px; font-size: 13px; font-weight: bold; }
 input.num { width: 120px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices button { padding: 9px 14px; border-radius: 999px; border: 2px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--cream); cursor: pointer; }
-.choices button.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.choices button.on { border-color: var(--btn); background: var(--btn); color: var(--on-btn); }
 .warn { color: #ffb0b0; margin: 4px 0; }
 .saved { margin: 8px 0 0; }
 .partner { margin: 10px 0 0; color: var(--muted); }
 button.link { background: none; border: 0; color: var(--accent); padding: 8px 0 0; cursor: pointer; font-size: 14px; display: block; }
 .lockbtn {
   display: block; width: 100%; padding: 16px; font-size: 21px; font-weight: bold; border-radius: 16px; border: 0; cursor: pointer;
-  background: var(--accent); color: var(--on-accent); box-shadow: 0 0 24px rgba(143, 208, 255, .35);
+  background: var(--btn); color: var(--on-btn); box-shadow: 0 4px 18px rgba(0, 0, 0, .3);
 }
 .lockbtn.small { font-size: 16px; padding: 11px; margin-top: 10px; box-shadow: none; }
-button.primary { margin-top: 12px; padding: 12px 18px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: bold; cursor: pointer; }
+button.primary { margin-top: 12px; padding: 12px 18px; border-radius: 12px; border: 0; background: var(--btn); color: var(--on-btn); font-weight: bold; cursor: pointer; }
 
 /* compare table */
 .tablewrap { overflow-x: auto; }

@@ -219,12 +219,12 @@
     };
     open.slice(0, 3).forEach((g) => el.append(card(g)));
     if (open.length > 3) {
-      const d = h(`<details class="more"><summary>Weitere Rennen (${open.slice(3).reduce((n, g) => n + g.races.length, 0)})</summary></details>`);
+      const d = h(`<details class="more"><summary>Zukünftige Rennen (${open.slice(3).reduce((n, g) => n + g.races.length, 0)})</summary></details>`);
       open.slice(3).forEach((g) => d.append(card(g)));
       el.append(d);
     }
     if (past.length) {
-      const d = h(`<details class="more"><summary>Vorbei (${past.reduce((n, g) => n + g.races.length, 0)})</summary></details>`);
+      const d = h(`<details class="more"><summary>Vergangene Rennen (${past.reduce((n, g) => n + g.races.length, 0)})</summary></details>`);
       past.reverse().forEach((g) => d.append(card(g)));
       el.append(d);
     }
@@ -329,16 +329,14 @@
     const save = h(`<button type="button" class="primary">Ergebnis speichern</button>`);
     save.onclick = async () => { await post("/api/result", { id: race.id, ...draft }); toast("Punkte berechnet"); };
     if (result) {
-      const d = h(`<details><summary>Ergebnis ändern</summary></details>`);
-      d.append(form, save);
-      resCard.append(d);
+      // finished race: just the view, no editing
     } else {
       resCard.append(form, save);
       const un = h(`<button type="button" class="link">🔓 doch noch nicht – entsperren</button>`);
       un.onclick = () => post("/api/unlock", { id: race.id });
       resCard.append(un);
     }
-    el.append(resCard);
+    if (!result) el.append(resCard);
     return el;
   }
 
@@ -396,15 +394,15 @@
     // "this weekend": event of the next unfinished race, or the last one
     const evKeys = [...new Set(S.races.map(eventKey))];
     const nextOpen = S.races.find((r) => !S.results[r.id]);
-    let cur = nextOpen ? eventKey(nextOpen) : evKeys.at(-1);
+    let cur = nextOpen ? eventKey(nextOpen) : evKeys.at(-1), lastWeek = false;
     // if the current event has no result yet but the previous one just ended, show the previous one
     if (cur && !sc.perEvent[cur]) {
       const i = evKeys.indexOf(cur);
-      if (i > 0 && sc.perEvent[evKeys[i - 1]]) cur = evKeys[i - 1];
+      if (i > 0 && sc.perEvent[evKeys[i - 1]]) { cur = evKeys[i - 1]; lastWeek = true; }
     }
     const curRace = S.races.find((r) => eventKey(r) === cur);
     el.append(h(big("Saison", sc.total, "Rennen + Gesamtweltcup-Tipps (die zählen erst beim Endstand).")));
-    if (curRace) el.append(h(big(`${esc(curRace.venue)}`, sc.perEvent[cur] || {}, "Dieses Rennwochenende")));
+    if (curRace) el.append(h(big(`${lastWeek ? "Letzte Woche" : "Diese Woche"} <small>(${esc(curRace.venue)})</small>`, sc.perEvent[cur] || {}, "")));
     el.append(h(big("Wenn jetzt Saisonende wäre", sc.ifEndedNow, "Mit dem aktuellen Gesamtweltcup-Stand (Tab 🌍).")));
 
     // Details: every weekend, every race, how the points came about
