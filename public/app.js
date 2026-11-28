@@ -331,7 +331,7 @@
     if (!revealed(race)) {
       // watching: both bets visible, no result anywhere
       el.append(h(`<section class="card"><p class="muted">📺 Gesperrt ${fmt(lock.at, { hour: "2-digit", minute: "2-digit" })}${player(lock.by) ? " von " + esc(player(lock.by).name) : ""}. Viel Spass beim Schauen!</p>${compareTable(race, q, null, null, S.points.race)}</section>`));
-      const rv = h(`<button type="button" class="lockbtn">🏁 Fertig geschaut – Ergebnis zeigen</button>`);
+      const rv = h(`<button type="button" class="lockbtn">🏁 Ergebnis zeigen</button>`);
       rv.onclick = async () => { if (confirm("Ergebnis jetzt anzeigen?")) await post("/api/reveal", { id: race.id }); };
       const un = h(`<button type="button" class="link center-link">🔓 doch noch nicht – entsperren</button>`);
       un.onclick = () => post("/api/unlock", { id: race.id });
@@ -459,7 +459,7 @@
       <li>Podest: <b>${P.race.exact}</b> richtiger Platz · <b>${P.race.onPodium}</b> auf dem Podest, falscher Platz · <b>+${P.race.allThree}</b> alle drei genau richtig</li>
       <li>Bonusfrage: <b>${P.bonus.exact}</b> genau richtig · bei Zahlen ohne Treffer: <b>${P.bonus.closest}</b> für wer näher dran ist</li>
       <li>Gesamtweltcup Saisonstart: <b>${P.overallStart.exact}</b> / <b>${P.overallStart.onPodium}</b> · Saisonhälfte: <b>${P.overallMid.exact}</b> / <b>${P.overallMid.onPodium}</b></li>
-      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Los geht's!“. Das Ergebnis erscheint erst nach „🏁 Fertig geschaut“.</li></ul></section>`));
+      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Los geht's!“. Das Ergebnis erscheint erst nach „🏁 Ergebnis zeigen“.</li></ul></section>`));
     return el;
   }
 

@@ -151,7 +151,7 @@ function computeScores() {
 
   for (const race of RACES) {
     const result = state.results[race.id];
-    if (!result || !state.reveals[race.id]) continue; // results stay secret until "🏁 Fertig geschaut"
+    if (!result || !state.reveals[race.id]) continue; // results stay secret until "🏁 Ergebnis zeigen"
     const s = scoreRace(race, state.questions[race.id], state.bets[race.id] || {}, result, POINTS);
     perRace[race.id] = s;
     const ev = eventKey(race);
@@ -268,7 +268,7 @@ function readBody(req, limit = 4000) {
 //   POST /api/bet              {id, podium, bonus}
 //   POST /api/lock             {id}         "📺 Los geht's!" (lock)
 //   POST /api/unlock           {id}         only before the result is shown
-//   POST /api/reveal           {id}         "🏁 Fertig geschaut": show the result (no spoilers before)
+//   POST /api/reveal           {id}         "🏁 Ergebnis zeigen": show the result (no spoilers before)
 //   POST /api/result           {id, podium, bonus}   (after the lock)
 //   POST /api/reroll           {id}         other bonus question (before anyone answered it)
 //   POST /api/standings        {gender, podium, final}
