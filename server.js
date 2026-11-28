@@ -442,7 +442,8 @@ async function pollResults() {
         state.results[race.id] = { podium: r.podium, bonus: r.bonus, auto: true, sources: data.sources, at: new Date().toISOString() };
         fillYellowBib(race);
         save();
-        console.log(`result ${race.id}: ${r.podium.join(", ")} | bonus: ${r.bonus || "(missing)"}`);
+        // never print the result itself: the logs must not spoil anything
+        console.log(`result ${race.id}: fetched${r.bonus ? "" : " (bonus answer missing)"}`);
       } catch (e) {
         console.log(`result ${race.id}: ${e.message}`);
       }
