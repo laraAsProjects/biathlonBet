@@ -261,7 +261,7 @@
     });
     f.append(h(`<p class="warn dup" hidden>Zweimal dieselbe Wahl.</p>`));
     if (q) {
-      const b = h(`<div class="bonus"><p class="q"><span class="tag">Bonus</span> ${esc(q.text)}</p></div>`);
+      const b = h(`<div class="bonus"><p class="q"><span class="tag">${q.insider ? "Insider ⭐" : "Bonus"}</span> ${esc(q.text)}</p></div>`);
       b.append(bonusInput(q, item, bonus, (v) => { bonus = v; changed(); }));
       f.append(b);
     }
@@ -353,7 +353,7 @@
         resCard.append(h(`<p class="muted small">Ergebnis automatisch aus der offiziellen IBU-Rangliste${src ? ` (<a href="${esc(src)}" target="_blank" rel="noopener">PDF</a>)` : ""}.</p>`));
       }
       if (missingBonus(race)) {
-        resCard.append(h(`<p class="warnbox">⚠️ Die Bonusantwort konnte nicht automatisch gelesen werden – bitte selber eintragen.</p>`), form, save);
+        resCard.append(h(`<p class="warnbox">${q?.manual ? "✍️ Diese Bonusfrage steht in keiner offiziellen Liste – bitte selber eintragen." : "⚠️ Die Bonusantwort konnte nicht automatisch gelesen werden – bitte selber eintragen."}</p>`), form, save);
       } else {
         const d = h(`<details class="fix"><summary>✏️ Ergebnis korrigieren</summary></details>`);
         d.append(form, save);

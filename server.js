@@ -14,7 +14,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { assignQuestions, rerollQuestion } = require("./lib/questions");
+const { assignQuestions, rerollQuestion, insiderFor } = require("./lib/questions");
 const { scoreRace, podiumPoints } = require("./lib/scoring");
 const { resolve } = require("./lib/resolve");
 
@@ -60,7 +60,7 @@ const OVERALL_BY_ID = Object.fromEntries(OVERALL.map((o) => [o.id, o]));
 // ---------- state ----------
 
 const STATE_FILE = path.join(DATA_DIR, "state.json");
-let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {}, wcStandings: {}, entries: {}, extraAthletes: [] };
+let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {}, wcStandings: {}, entries: {}, extraAthletes: [], insiderUsed: {} };
 if (fs.existsSync(STATE_FILE)) state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) };
 state.questions = assignQuestions(RACES, state.questions, NATIONS, ATHLETES);
 save();
@@ -227,7 +227,7 @@ function publicState(me) {
     scores: computeScores(),
     nations: NATIONS,
     athletes: allAthletes(),
-    entries: Object.fromEntries(Object.entries(state.entries).map(([id, e]) => [id, e.names])),
+    entries: Object.fromEntries(Object.entries(state.entries).filter(([id]) => !RACE_BY_ID[id]?.team).map(([id, e]) => [id, e.names])),
     now: new Date().toISOString(),
   };
 }
@@ -393,7 +393,9 @@ const server = http.createServer(async (req, res) => {
       if (item.overall || state.locks[item.id]) return send(res, 409, "Nicht mehr möglich");
       const answered = Object.values(state.bets[item.id] || {}).some((b) => b.bonus);
       if (answered) return send(res, 409, "Schon beantwortet");
-      state.questions[item.id] = rerollQuestion(item, state.questions[item.id], NATIONS, ATHLETES);
+      const old = state.questions[item.id];
+      if (old?.insider && state.insiderUsed?.[old.insider] === item.id) delete state.insiderUsed[old.insider]; // comes again later
+      state.questions[item.id] = rerollQuestion(item, old, NATIONS, allAthletes());
       return ok();
     }
     if (p === "/api/standings") {
@@ -457,7 +459,6 @@ async function pollResults() {
     // Official start lists (who really starts): from 4 days before until the start,
     // checked every 30 min; new athletes join the picker lists automatically.
     for (const race of RACES) {
-      if (race.team) continue;
       const until = Date.parse(race.startSwiss) - now;
       const have = state.entries[race.id];
       if (until > 4 * 864e5 || until < -6 * 3600e3 || (have && (until < 0 || now - Date.parse(have.at) < 30 * 60e3))) continue;
@@ -465,10 +466,11 @@ async function pollResults() {
       if ((nextTry.get(key) || 0) > now) continue;
       nextTry.set(key, now + 30 * 60e3);
       try {
-        const list = await ibu.fetchEntries(race);
-        if (!list) continue;
-        addAthletes(list, race.gender);
-        state.entries[race.id] = { names: list.map((a) => a.name), at: new Date().toISOString() };
+        const e = await ibu.fetchEntries(race);
+        if (!e) continue;
+        if (!race.team) addAthletes(e.athletes, race.gender);
+        state.entries[race.id] = { names: e.athletes.map((a) => a.name), nations: e.nations, at: new Date().toISOString() };
+        applyInsider(race);
         save();
       } catch (e) {
         console.log(`start list ${race.id}: ${e.message}`);
@@ -495,6 +497,19 @@ async function pollResults() {
   } finally {
     polling = false;
   }
+}
+
+// Lara's insider questions: put in when the start list shows the right people,
+// as long as the race isn't locked and nobody has answered its bonus question yet.
+function applyInsider(race) {
+  state.insiderUsed = state.insiderUsed || {};
+  const cur = state.questions[race.id];
+  if (state.locks[race.id] || cur?.insider) return;
+  if (Object.values(state.bets[race.id] || {}).some((b) => b.bonus)) return;
+  const q = insiderFor(race, state.entries[race.id], state.insiderUsed);
+  if (!q) return;
+  state.questions[race.id] = q;
+  state.insiderUsed[q.insider] = race.id;
 }
 
 function addAthletes(list, gender) {
