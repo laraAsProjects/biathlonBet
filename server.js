@@ -244,6 +244,14 @@ function sendFile(res, file, headers = {}) {
     send(res, 200, buf, { "Content-Type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", ...headers });
   });
 }
+// Pages link their files with ?v=<last change>, so phones never keep an old version.
+function sendPage(res, name) {
+  const files = fs.readdirSync(PUBLIC_DIR);
+  const v = Math.max(...files.map((f) => fs.statSync(path.join(PUBLIC_DIR, f)).mtimeMs)).toString(36).slice(0, 8);
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, name), "utf8").replace(/(\/assets\/[\w.-]+)"/g, `$1?v=${v}"`);
+  send(res, 200, html, { "Content-Type": TYPES[".html"], "Cache-Control": "no-store" });
+}
+
 function readBody(req, limit = 4000) {
   return new Promise((resolve, reject) => {
     let data = "";
@@ -292,7 +300,7 @@ const server = http.createServer(async (req, res) => {
 
     const loggedIn = isLoggedIn(req);
     if (p === "/" && req.method === "GET") {
-      return sendFile(res, path.join(PUBLIC_DIR, loggedIn ? "app.html" : "login.html"), { "Cache-Control": "no-store" });
+      return sendPage(res, loggedIn ? "app.html" : "login.html");
     }
     if (!p.startsWith("/api/")) return send(res, 404, "Not found");
     if (!loggedIn) return send(res, 401, "Login needed");
