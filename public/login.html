@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Biathlon-Tipp</title>
+<link rel="icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="login">
+<canvas id="snow"></canvas>
+<form id="login" autocomplete="on">
+  <div class="logo" aria-hidden="true">🎯</div>
+  <div class="row">
+    <input id="pw" type="password" name="password" autocomplete="current-password" aria-label="Passwort" placeholder="Passwort" required autofocus>
+    <button type="submit" aria-label="Öffnen">➜</button>
+  </div>
+</form>
+<script src="/assets/snow.js"></script>
+<script>
+  const form = document.getElementById("login");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = await fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: document.getElementById("pw").value }),
+    });
+    if (r.ok) return location.reload();
+    form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+    document.getElementById("pw").select();
+  });
+</script>
+</body>
+</html>

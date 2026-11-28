@@ -1,0 +1,6 @@
+{
+  "secret": "replace-with-a-long-random-string",
+  "password": "replace-with-the-shared-password",
+  "firstDay": "2026-11-28",
+  "points": {}
+}

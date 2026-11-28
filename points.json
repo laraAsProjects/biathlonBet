@@ -1,0 +1,6 @@
+{
+  "race": { "exact": 5, "onPodium": 2, "allThree": 1 },
+  "bonus": { "exact": 3, "closest": 1 },
+  "overallStart": { "exact": 20, "onPodium": 8, "allThree": 0 },
+  "overallMid": { "exact": 10, "onPodium": 4, "allThree": 0 }
+}

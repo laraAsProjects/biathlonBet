@@ -1,0 +1,4 @@
+# Password, names and bets live only here (and on the server). Never commit them.
+data/
+private/
+node_modules/

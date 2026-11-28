@@ -1,0 +1,9 @@
+{
+  "name": "biathlon-bet",
+  "private": true,
+  "description": "Private betting game for two: podium + one bonus question for every IBU Biathlon World Cup race.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}

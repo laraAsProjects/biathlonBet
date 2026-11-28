@@ -1,0 +1,365 @@
+// Biathlon bet: a private betting game for two people on every IBU World Cup race.
+// No dependencies, just Node (>= 18).
+//
+//   seed/races.json, seed/athletes.json, seed/nations.json   public data (committed)
+//   points.json                                              point weights (committed)
+//   data/config.json    password + secret (+ optional point overrides) - never committed
+//   data/state.json     players, bets, locks, results - never committed
+//
+// Bets are open until someone presses "📺 Wir schauen" for that race (even after the
+// race really started: we often watch later). The lock closes both bets; only then
+// the other person's picks become visible.
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { assignQuestions, rerollQuestion } = require("./lib/questions");
+const { scoreRace, podiumPoints } = require("./lib/scoring");
+
+const ROOT = __dirname;
+const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, "data");
+const PUBLIC_DIR = path.join(ROOT, "public");
+const SEED_DIR = path.join(ROOT, "seed");
+const PORT = Number(process.env.PORT || 3000);
+const COOKIE_DAYS = 400;
+const MAX_PLAYERS = 2;
+
+// ---------- config and seed data ----------
+
+const config = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "config.json"), "utf8"));
+if (!config.secret || config.secret.length < 16) throw new Error("config.json: 'secret' missing or too short");
+if (!config.password) throw new Error("config.json: 'password' missing");
+
+const basePoints = JSON.parse(fs.readFileSync(path.join(ROOT, "points.json"), "utf8"));
+const POINTS = Object.fromEntries(Object.entries(basePoints).map(([k, v]) => [k, { ...v, ...(config.points?.[k] || {}) }]));
+
+const readSeed = (f) => JSON.parse(fs.readFileSync(path.join(SEED_DIR, f), "utf8"));
+const NATIONS = readSeed("nations.json"); // { "GER": "Deutschland", ... }
+const ATHLETES = readSeed("athletes.json"); // [{ name, nation, gender }]
+const FIRST_DAY = config.firstDay || "2026-11-28"; // earlier races were before we started betting
+const RACES = readSeed("races.json")
+  .filter((r) => r.worldCup !== false && r.date >= FIRST_DAY)
+  .sort((a, b) => a.startSwiss.localeCompare(b.startSwiss));
+const RACE_BY_ID = Object.fromEntries(RACES.map((r) => [r.id, r]));
+
+// Halfway race (by count over the whole season): the mid-season World Cup bet is locked around then.
+const ALL_WC = readSeed("races.json").filter((r) => r.worldCup !== false).sort((a, b) => a.startSwiss.localeCompare(b.startSwiss));
+const HALFWAY = ALL_WC[Math.ceil(ALL_WC.length / 2) - 1] || null;
+
+// Overall World Cup bets work like races: same lock button, result = the final standings.
+const OVERALL = [];
+for (const kind of ["start", "mid"]) {
+  for (const gender of ["W", "M"]) {
+    OVERALL.push({ id: `overall-${kind}-${gender}`, kind, gender, overall: true });
+  }
+}
+const OVERALL_BY_ID = Object.fromEntries(OVERALL.map((o) => [o.id, o]));
+
+// ---------- state ----------
+
+const STATE_FILE = path.join(DATA_DIR, "state.json");
+let state = { players: [], bets: {}, locks: {}, results: {}, questions: {}, standings: {} };
+if (fs.existsSync(STATE_FILE)) state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) };
+state.questions = assignQuestions(RACES, state.questions, NATIONS, ATHLETES);
+save();
+
+function save() {
+  const tmp = STATE_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 1));
+  fs.renameSync(tmp, STATE_FILE);
+}
+
+// ---------- cookies ----------
+
+function sign(text) {
+  return crypto.createHmac("sha256", config.secret).update(text).digest("base64url");
+}
+function safeEqual(a, b) {
+  const ha = crypto.createHash("sha256").update(String(a)).digest();
+  const hb = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+const pwTag = () => sign("pw:" + config.password).slice(0, 12); // new password = everyone logged out
+function cookies(req) {
+  return Object.fromEntries((req.headers.cookie || "").split(";").map((c) => c.trim().split("=")).filter((p) => p.length === 2));
+}
+function cookie(req, name, value) {
+  const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  return `${name}=${value}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly; SameSite=Lax${secure}`;
+}
+function isLoggedIn(req) {
+  const v = cookies(req).bb_auth;
+  return !!v && safeEqual(v, sign("auth." + pwTag()));
+}
+function currentPlayer(req) {
+  const v = cookies(req).bb_player;
+  if (!v) return null;
+  const [id, mac] = v.split(".");
+  if (!id || !mac || !safeEqual(mac, sign("player." + id))) return null;
+  return state.players.find((p) => p.id === id) || null;
+}
+
+// ---------- brute-force protection: 10 wrong passwords per 15 min per IP ----------
+
+const attempts = new Map();
+function clientIp(req) {
+  const fwd = req.headers["x-forwarded-for"];
+  return (fwd ? fwd.split(",")[0] : req.socket.remoteAddress || "").trim();
+}
+function tooManyAttempts(ip) {
+  const a = attempts.get(ip);
+  return a && a.reset > Date.now() && a.count >= 10;
+}
+function noteFailure(ip) {
+  const a = attempts.get(ip);
+  if (!a || a.reset < Date.now()) attempts.set(ip, { count: 1, reset: Date.now() + 15 * 60e3 });
+  else a.count++;
+}
+
+// ---------- scores ----------
+
+function overallResult(o) {
+  const s = state.standings[o.gender];
+  return s && s.podium && s.podium.some(Boolean) ? s : null;
+}
+
+function computeScores() {
+  const ids = state.players.map((p) => p.id);
+  const zero = () => Object.fromEntries(ids.map((id) => [id, 0]));
+  const perRace = {};
+  const total = zero();
+  const ifEndedNow = zero(); // includes the overall bets with the current standings
+  const perEvent = {};
+
+  for (const race of RACES) {
+    const result = state.results[race.id];
+    if (!result) continue;
+    const s = scoreRace(race, state.questions[race.id], state.bets[race.id] || {}, result, POINTS);
+    perRace[race.id] = s;
+    const ev = eventKey(race);
+    perEvent[ev] = perEvent[ev] || zero();
+    for (const [id, v] of Object.entries(s)) {
+      if (!(id in total)) continue;
+      total[id] += v.total; ifEndedNow[id] += v.total; perEvent[ev][id] += v.total;
+    }
+  }
+  for (const o of OVERALL) {
+    const res = overallResult(o);
+    if (!res) continue;
+    const w = o.kind === "start" ? POINTS.overallStart : POINTS.overallMid;
+    perRace[o.id] = {};
+    for (const [id, bet] of Object.entries(state.bets[o.id] || {})) {
+      if (!(id in total)) continue;
+      const pp = podiumPoints(bet.podium, res.podium, w);
+      perRace[o.id][id] = { podium: pp.points, bonus: 0, total: pp.points, lines: pp.lines, allThree: pp.allThree };
+      ifEndedNow[id] += pp.points;
+      if (res.final) total[id] += pp.points;
+    }
+  }
+  return { perRace, total, ifEndedNow, perEvent };
+}
+
+// Races of one venue in a row form one event ("weekend").
+function eventKey(race) {
+  return race.event || `${race.venue}-${race.date.slice(0, 7)}`;
+}
+
+// ---------- what the page gets ----------
+
+function publicState(me) {
+  const visibleBets = {};
+  for (const [raceId, byPlayer] of Object.entries(state.bets)) {
+    const locked = !!state.locks[raceId];
+    visibleBets[raceId] = {};
+    for (const [pid, bet] of Object.entries(byPlayer)) {
+      // Before the lock you only see that the other one has bet, not what.
+      if (locked || (me && pid === me.id)) visibleBets[raceId][pid] = bet;
+      else visibleBets[raceId][pid] = { hidden: true, done: (bet.podium || []).filter(Boolean).length === 3 };
+    }
+  }
+  return {
+    me: me ? me.id : null,
+    players: state.players,
+    maxPlayers: MAX_PLAYERS,
+    races: RACES,
+    overall: OVERALL,
+    halfway: HALFWAY ? HALFWAY.id : null,
+    questions: state.questions,
+    bets: visibleBets,
+    locks: state.locks,
+    results: state.results,
+    standings: state.standings,
+    points: POINTS,
+    scores: computeScores(),
+    nations: NATIONS,
+    athletes: ATHLETES,
+    now: new Date().toISOString(),
+  };
+}
+
+// ---------- validation ----------
+
+function cleanText(v, max = 80) {
+  return String(v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, max);
+}
+function cleanPodium(arr) {
+  const out = [0, 1, 2].map((i) => cleanText(Array.isArray(arr) ? arr[i] : ""));
+  return out;
+}
+function findItem(id) {
+  return RACE_BY_ID[id] || OVERALL_BY_ID[id] || null;
+}
+
+// ---------- responses ----------
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", ...headers });
+  res.end(body);
+}
+const json = (res, obj, status = 200, headers = {}) => send(res, status, JSON.stringify(obj), { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+function sendFile(res, file, headers = {}) {
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, "Not found");
+    send(res, 200, buf, { "Content-Type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", ...headers });
+  });
+}
+function readBody(req, limit = 4000) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (c) => {
+      data += c;
+      if (data.length > limit) { reject(new Error("too big")); req.destroy(); }
+    });
+    req.on("end", () => {
+      try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error("bad json")); }
+    });
+  });
+}
+
+// ---------- routes ----------
+//   GET  /                     login page or app
+//   POST /login                {password}
+//   GET  /assets/<file>        page code
+//   GET  /api/state            everything the page needs
+//   POST /api/players          {name}       new player (max 2) and "that's me"
+//   POST /api/me               {id}         "that's me" (switch, on trust)
+//   POST /api/rename           {name}
+//   POST /api/bet              {id, podium, bonus}
+//   POST /api/lock             {id}         "📺 Wir schauen"
+//   POST /api/unlock           {id}         only while no result is entered
+//   POST /api/result           {id, podium, bonus}   (after the lock)
+//   POST /api/reroll           {id}         other bonus question (before anyone answered it)
+//   POST /api/standings        {gender, podium, final}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://x");
+    const p = url.pathname;
+
+    if (p.startsWith("/assets/") && /^\/assets\/[\w.-]+$/.test(p)) {
+      return sendFile(res, path.join(PUBLIC_DIR, p.slice(8)), { "Cache-Control": "no-cache" });
+    }
+
+    if (p === "/login" && req.method === "POST") {
+      const ip = clientIp(req);
+      if (tooManyAttempts(ip)) return send(res, 429, "Too many attempts");
+      const body = await readBody(req).catch(() => null);
+      if (!body || !safeEqual(body.password || "", config.password)) { noteFailure(ip); return send(res, 401, "Wrong password"); }
+      return send(res, 204, "", { "Set-Cookie": cookie(req, "bb_auth", sign("auth." + pwTag())) });
+    }
+
+    const loggedIn = isLoggedIn(req);
+    if (p === "/" && req.method === "GET") {
+      return sendFile(res, path.join(PUBLIC_DIR, loggedIn ? "app.html" : "login.html"), { "Cache-Control": "no-store" });
+    }
+    if (!p.startsWith("/api/")) return send(res, 404, "Not found");
+    if (!loggedIn) return send(res, 401, "Login needed");
+
+    const me = currentPlayer(req);
+    if (p === "/api/state" && req.method === "GET") return json(res, publicState(me));
+    if (req.method !== "POST") return send(res, 404, "Not found");
+
+    const body = await readBody(req).catch(() => null);
+    if (!body) return send(res, 400, "Bad request");
+    const ok = (extra = {}) => { save(); return json(res, publicState(currentPlayerAfter(req, extra.player) || me), 200, extra.headers || {}); };
+
+    if (p === "/api/players") {
+      const name = cleanText(body.name, 30);
+      if (!name) return send(res, 400, "Name fehlt");
+      if (state.players.length >= MAX_PLAYERS) return send(res, 409, "Schon zwei Spieler");
+      const player = { id: crypto.randomBytes(6).toString("hex"), name };
+      state.players.push(player);
+      return ok({ player, headers: { "Set-Cookie": cookie(req, "bb_player", `${player.id}.${sign("player." + player.id)}`) } });
+    }
+    if (p === "/api/me") {
+      const player = state.players.find((x) => x.id === body.id);
+      if (!player) return send(res, 404, "Unbekannt");
+      return ok({ player, headers: { "Set-Cookie": cookie(req, "bb_player", `${player.id}.${sign("player." + player.id)}`) } });
+    }
+
+    if (!me) return send(res, 403, "Wer bist du?");
+
+    if (p === "/api/rename") {
+      const name = cleanText(body.name, 30);
+      if (!name) return send(res, 400, "Name fehlt");
+      me.name = name;
+      return ok();
+    }
+
+    const item = findItem(body.id);
+    if (!item && p !== "/api/standings") return send(res, 404, "Unbekanntes Rennen");
+
+    if (p === "/api/bet") {
+      if (state.locks[item.id]) return send(res, 409, "Schon gesperrt");
+      state.bets[item.id] = state.bets[item.id] || {};
+      state.bets[item.id][me.id] = { podium: cleanPodium(body.podium), bonus: item.overall ? "" : cleanText(body.bonus), at: new Date().toISOString() };
+      return ok();
+    }
+    if (p === "/api/lock") {
+      if (!state.locks[item.id]) state.locks[item.id] = { at: new Date().toISOString(), by: me.id };
+      return ok();
+    }
+    if (p === "/api/unlock") {
+      if (state.results[item.id]) return send(res, 409, "Ergebnis schon eingetragen");
+      delete state.locks[item.id];
+      return ok();
+    }
+    if (p === "/api/result") {
+      if (item.overall) return send(res, 400, "Gesamtweltcup über /api/standings");
+      if (!state.locks[item.id]) return send(res, 409, "Erst sperren (📺 Wir schauen)");
+      const podium = cleanPodium(body.podium);
+      if (!podium.some(Boolean) && !cleanText(body.bonus)) delete state.results[item.id];
+      else state.results[item.id] = { podium, bonus: cleanText(body.bonus), at: new Date().toISOString(), by: me.id };
+      return ok();
+    }
+    if (p === "/api/reroll") {
+      if (item.overall || state.locks[item.id]) return send(res, 409, "Nicht mehr möglich");
+      const answered = Object.values(state.bets[item.id] || {}).some((b) => b.bonus);
+      if (answered) return send(res, 409, "Schon beantwortet");
+      state.questions[item.id] = rerollQuestion(item, state.questions[item.id], NATIONS, ATHLETES);
+      return ok();
+    }
+    if (p === "/api/standings") {
+      const gender = body.gender === "W" ? "W" : body.gender === "M" ? "M" : null;
+      if (!gender) return send(res, 400, "Bad request");
+      state.standings[gender] = { podium: cleanPodium(body.podium), final: !!body.final, at: new Date().toISOString() };
+      return ok();
+    }
+    return send(res, 404, "Not found");
+  } catch (err) {
+    console.error(err);
+    send(res, 500, "Error");
+  }
+});
+
+// After creating/switching the player the cookie isn't in this request yet.
+function currentPlayerAfter(req, player) {
+  return player || null;
+}
+
+server.listen(PORT, () => {
+  console.log(`Biathlon bet on http://localhost:${PORT}  (${RACES.length} races, ${ATHLETES.length} athletes)`);
+});
