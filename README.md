@@ -20,7 +20,7 @@ men) at the start of the season and again at mid-season. The page is in German.
 
 ## Points
 
-Weights are in `points.json` (can be overridden per server in `data/config.json` → `"points"`).
+Approved by both players on 28.11.2026. Weights are in `points.json` (can be overridden per server in `data/config.json` → `"points"`).
 Changing them recalculates everything.
 
 | What | Points |
