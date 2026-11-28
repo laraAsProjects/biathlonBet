@@ -14,6 +14,7 @@ men) at the start of the season and again at mid-season. The page is in German.
   presses **"🏁 Ergebnis zeigen"** after watching.
 - **Login:** one shared password, then "Wer bist du?": each person types their
   name the first time, and the browser remembers it (cookie). Switching is on trust.
+- **World Cup standings** (overall, after each individual race, PDF C78B) are read too: they answer "Wechselt das Gelbe Trikot?" and fill the Gesamtweltcup tab, always only up to the last race you revealed.
 - **Results come automatically.** From 30 min after the start the server checks
   the official IBU result PDFs (public, on `ibu.blob.core.windows.net`): every
   10 min for 6 h, then hourly, for up to 4 days. It fills in the podium and,

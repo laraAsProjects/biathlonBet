@@ -60,7 +60,7 @@ const OVERALL_BY_ID = Object.fromEntries(OVERALL.map((o) => [o.id, o]));
 // ---------- state ----------
 
 const STATE_FILE = path.join(DATA_DIR, "state.json");
-let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {} };
+let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {}, wcStandings: {} };
 if (fs.existsSync(STATE_FILE)) state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) };
 state.questions = assignQuestions(RACES, state.questions, NATIONS, ATHLETES);
 save();
@@ -136,9 +136,24 @@ function noteFailure(ip) {
 
 // ---------- scores ----------
 
+// Overall World Cup standings as you may see them: after the last individual race
+// whose result you've already revealed (no spoilers). Races before we started betting
+// count as known. Falls back to standings entered by hand.
+const INDIVIDUAL_WC = ALL_WC.filter((r) => !r.team);
+const isKnown = (race) => race.date < FIRST_DAY || !!state.reveals[race.id];
+function currentStandings(gender) {
+  const races = INDIVIDUAL_WC.filter((r) => r.gender === gender);
+  for (let i = races.length - 1; i >= 0; i--) {
+    const st = state.wcStandings[races[i].id];
+    if (st && isKnown(races[i])) {
+      return { podium: st.list.slice(0, 3).map((a) => a.name), top: st.list.slice(0, 5), after: races[i].id, final: i === races.length - 1, auto: true, source: st.source };
+    }
+  }
+  const m = state.standings[gender];
+  return m && m.podium && m.podium.some(Boolean) ? m : null;
+}
 function overallResult(o) {
-  const s = state.standings[o.gender];
-  return s && s.podium && s.podium.some(Boolean) ? s : null;
+  return currentStandings(o.gender);
 }
 
 function computeScores() {
@@ -207,7 +222,7 @@ function publicState(me) {
     locks: state.locks,
     reveals: state.reveals,
     results: Object.fromEntries(Object.entries(state.results).filter(([id]) => state.reveals[id])),
-    standings: state.standings,
+    standings: { W: currentStandings("W"), M: currentStandings("M") },
     points: POINTS,
     scores: computeScores(),
     nations: NATIONS,
@@ -413,7 +428,8 @@ async function pollResults() {
       const age = now - start;
       if (age < 30 * 60e3 || age > 4 * 864e5) continue;
       const have = state.results[race.id];
-      if (have && (have.auto === false || have.bonus || !state.questions[race.id])) continue; // done
+      const q = state.questions[race.id];
+      if (have && (have.auto === false || have.bonus || !q || q.key === "yellowBib")) continue; // done
       if ((nextTry.get(race.id) || 0) > now) continue;
       nextTry.set(race.id, now + (age < 6 * 3600e3 ? 10 : 60) * 60e3);
       try {
@@ -424,15 +440,45 @@ async function pollResults() {
         const fresh = state.results[race.id];
         if (fresh && fresh.auto === false) continue; // entered by hand meanwhile
         state.results[race.id] = { podium: r.podium, bonus: r.bonus, auto: true, sources: data.sources, at: new Date().toISOString() };
+        fillYellowBib(race);
         save();
         console.log(`result ${race.id}: ${r.podium.join(", ")} | bonus: ${r.bonus || "(missing)"}`);
       } catch (e) {
         console.log(`result ${race.id}: ${e.message}`);
       }
     }
+    // World Cup standings after every individual race (also the ones before we started)
+    for (const race of INDIVIDUAL_WC) {
+      const age = now - Date.parse(race.startSwiss);
+      if (state.wcStandings[race.id] || age < 30 * 60e3 || age > 4 * 864e5) continue;
+      const key = "wc:" + race.id;
+      if ((nextTry.get(key) || 0) > now) continue;
+      nextTry.set(key, now + (age < 6 * 3600e3 ? 10 : 60) * 60e3);
+      try {
+        const st = await ibu.fetchStandings(race);
+        if (!st) continue;
+        state.wcStandings[race.id] = { ...st, at: new Date().toISOString() };
+        for (const r of RACES) fillYellowBib(r);
+        save();
+      } catch (e) {
+        console.log(`standings ${race.id}: ${e.message}`);
+      }
+    }
   } finally {
     polling = false;
   }
+}
+
+// "Wechselt das Gelbe Trikot?": leader after this race vs. after the previous race of that gender
+function fillYellowBib(race) {
+  const q = state.questions[race.id], res = state.results[race.id];
+  if (!q || q.key !== "yellowBib" || !res || res.auto === false || res.bonus) return;
+  const same = INDIVIDUAL_WC.filter((r) => r.gender === race.gender);
+  const i = same.findIndex((r) => r.id === race.id);
+  const before = i > 0 ? state.wcStandings[same[i - 1].id] : null;
+  const after = state.wcStandings[race.id];
+  if (!before || !after) return;
+  res.bonus = before.list[0].name !== after.list[0].name ? q.options[0] : q.options[1];
 }
 setInterval(pollResults, 5 * 60e3);
 setTimeout(pollResults, 5e3);

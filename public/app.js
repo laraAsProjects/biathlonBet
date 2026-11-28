@@ -397,7 +397,14 @@
         }
         sec.append(box);
       }
-      // current standings (entered by hand for now)
+      // current standings: automatic (after the last race you've seen), else by hand
+      if (st?.auto) {
+        const after = S.races.find((r) => r.id === st.after);
+        sec.append(h(`<div class="ov"><h2>${st.final ? "Endstand" : "Aktueller Stand"}</h2><p class="muted small">${after ? `nach ${esc(raceTitle(after))}, ${esc(after.venue)}` : "nach den ersten Rennen"} · automatisch (IBU)</p>
+          <ol class="standings">${st.top.map((a) => `<li>${showPick({}, a.name)} <small>${a.total} P.</small></li>`).join("")}</ol></div>`));
+        el.append(sec);
+        continue;
+      }
       const box = h(`<details class="ov"><summary>Aktueller Stand eintragen${st?.final ? " (Endstand ✓)" : ""}</summary></details>`);
       let draft = { podium: [...(st?.podium || ["", "", ""])] };
       box.append(betForm({ gender }, null, "Gesamtweltcup jetzt: Platz 1–3", draft, (v) => (draft = v)));
