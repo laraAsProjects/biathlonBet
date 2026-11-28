@@ -232,14 +232,6 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti mixed relay 28.11. (start list)"
  },
  {
-  "name": "Tero Seppaelae",
-  "nation": "FIN",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 23 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
- },
- {
   "name": "Tuomas Harjula",
   "nation": "FIN",
   "gender": "M",
@@ -254,15 +246,6 @@
   "ibuId": "BTFRA11306199901",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Emilien Jacquelin",
-  "nation": "FRA",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 5 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "on break for pro cycling (IBU roster article); may not race"
  },
  {
   "name": "Eric Perrot",
@@ -337,15 +320,6 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results) DNS"
  },
  {
-  "name": "David Zobel",
-  "nation": "GER",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 28 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in German team (IBU roster article)"
- },
- {
   "name": "Elias Seidl",
   "nation": "GER",
   "gender": "M",
@@ -370,23 +344,6 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti single mixed relay 28.11. (start list)"
  },
  {
-  "name": "Leonhard Pfund",
-  "nation": "GER",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 49 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in German team (IBU roster article)"
- },
- {
-  "name": "Lucas Fratzscher",
-  "nation": "GER",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 50 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
- },
- {
   "name": "Philipp Horn",
   "nation": "GER",
   "gender": "M",
@@ -401,14 +358,6 @@
   "ibuId": "BTGER11302199301",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Roman Rees",
-  "nation": "GER",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 52 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Sondre Slettemark",
@@ -457,14 +406,6 @@
   "ibuId": "BTITA12602199401",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results)"
- },
- {
-  "name": "Patrick Braunhofer",
-  "nation": "ITA",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 58 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Tommaso Giacomel",
@@ -627,14 +568,6 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results)"
  },
  {
-  "name": "Martin Nevland",
-  "nation": "NOR",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 47 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
- },
- {
   "name": "Martin Uldal",
   "nation": "NOR",
   "gender": "M",
@@ -643,28 +576,12 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results)"
  },
  {
-  "name": "Sivert Bakken",
-  "nation": "NOR",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 26 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
- },
- {
   "name": "Sturla Holm Laegreid",
   "nation": "NOR",
   "gender": "M",
   "ibuId": "BTNOR12002199701",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti single mixed relay 28.11. (start list)"
- },
- {
-  "name": "Sverre Dahlen Aspenes",
-  "nation": "NOR",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 27 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Vetle Sjaastad Christiansen",
@@ -745,14 +662,6 @@
   "ibuId": "BTSLO12812200501",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results) DNS; Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Anton Vidmar",
-  "nation": "SLO",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 46 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Jakov Fak",
@@ -867,23 +776,6 @@
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti mixed relay 28.11. (start list)"
  },
  {
-  "name": "Malte Stefansson",
-  "nation": "SWE",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 40 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in Swedish team (IBU roster article)"
- },
- {
-  "name": "Martin Ponsiluoma",
-  "nation": "SWE",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 8 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
- },
- {
   "name": "Melker Nordgren",
   "nation": "SWE",
   "gender": "M",
@@ -962,14 +854,6 @@
   "ibuId": "BTUSA12108200101",
   "onStartList2627": true,
   "source": "Kontiolahti men 20 km individual 26.11. (results); Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Sean Doherty",
-  "nation": "USA",
-  "gender": "M",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 59 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Vaclav Cervenka",
@@ -1066,14 +950,6 @@
   "ibuId": "BTBEL21811200501",
   "onStartList2627": true,
   "source": "Kontiolahti women 15 km individual 27.11. (results); Kontiolahti single mixed relay 28.11. (start list)"
- },
- {
-  "name": "Maya Cloetens",
-  "nation": "BEL",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 32 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Darya Dolidovich",
@@ -1180,15 +1056,6 @@
   "source": "Kontiolahti women 15 km individual 27.11. (results)"
  },
  {
-  "name": "Marketa Davidova",
-  "nation": "CZE",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 42 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "injured after back surgery (IBU roster article)"
- },
- {
   "name": "Tereza Vobornikova",
   "nation": "CZE",
   "gender": "W",
@@ -1293,15 +1160,6 @@
   "source": "Kontiolahti women 15 km individual 27.11. (results)"
  },
  {
-  "name": "Jeanne Richard",
-  "nation": "FRA",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 28 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in French team (IBU roster article)"
- },
- {
   "name": "Julia Simon",
   "nation": "FRA",
   "gender": "W",
@@ -1398,15 +1256,6 @@
   "source": "Kontiolahti women 15 km individual 27.11. (results); Kontiolahti single mixed relay 28.11. (start list)"
  },
  {
-  "name": "Selina Grotian",
-  "nation": "GER",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 35 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in German team (IBU roster article)"
- },
- {
   "name": "Vanessa Voigt",
   "nation": "GER",
   "gender": "W",
@@ -1461,14 +1310,6 @@
   "ibuId": "BTITA21005199701",
   "onStartList2627": true,
   "source": "Kontiolahti women 15 km individual 27.11. (results); Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Rebecca Passler",
-  "nation": "ITA",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 37 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Samuela Comola",
@@ -1541,14 +1382,6 @@
   "ibuId": "BTLAT22401200501",
   "onStartList2627": true,
   "source": "Kontiolahti women 15 km individual 27.11. (results); Kontiolahti mixed relay 28.11. (start list)"
- },
- {
-  "name": "Estere Volfa",
-  "nation": "LAT",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 50 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list"
  },
  {
   "name": "Sandra Bulina",
@@ -1821,15 +1654,6 @@
   "ibuId": "BTSWE22905199401",
   "onStartList2627": true,
   "source": "Kontiolahti women 15 km individual 27.11. (results)"
- },
- {
-  "name": "Linn Gestblom",
-  "nation": "SWE",
-  "gender": "W",
-  "onStartList2627": false,
-  "spellingUnverified": true,
-  "source": "2025/26 World Cup overall rank 33 (sportschau.de final standings); not on Kontiolahti lists; not on IBU 2026 retirement list",
-  "note": "named in Swedish team (IBU roster article)"
  },
  {
   "name": "Anastasiya Merkushyna",

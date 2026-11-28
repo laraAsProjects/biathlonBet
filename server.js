@@ -60,7 +60,7 @@ const OVERALL_BY_ID = Object.fromEntries(OVERALL.map((o) => [o.id, o]));
 // ---------- state ----------
 
 const STATE_FILE = path.join(DATA_DIR, "state.json");
-let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {}, wcStandings: {} };
+let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {}, wcStandings: {}, entries: {}, extraAthletes: [] };
 if (fs.existsSync(STATE_FILE)) state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) };
 state.questions = assignQuestions(RACES, state.questions, NATIONS, ATHLETES);
 save();
@@ -226,9 +226,15 @@ function publicState(me) {
     points: POINTS,
     scores: computeScores(),
     nations: NATIONS,
-    athletes: ATHLETES,
+    athletes: allAthletes(),
+    entries: Object.fromEntries(Object.entries(state.entries).map(([id, e]) => [id, e.names])),
     now: new Date().toISOString(),
   };
+}
+
+// Seed list (this season's official lists) + athletes found later on start lists.
+function allAthletes() {
+  return ATHLETES.concat(state.extraAthletes || []);
 }
 
 // ---------- validation ----------
@@ -448,6 +454,27 @@ async function pollResults() {
         console.log(`result ${race.id}: ${e.message}`);
       }
     }
+    // Official start lists (who really starts): from 4 days before until the start,
+    // checked every 30 min; new athletes join the picker lists automatically.
+    for (const race of RACES) {
+      if (race.team) continue;
+      const until = Date.parse(race.startSwiss) - now;
+      const have = state.entries[race.id];
+      if (until > 4 * 864e5 || until < -6 * 3600e3 || (have && (until < 0 || now - Date.parse(have.at) < 30 * 60e3))) continue;
+      const key = "entries:" + race.id;
+      if ((nextTry.get(key) || 0) > now) continue;
+      nextTry.set(key, now + 30 * 60e3);
+      try {
+        const list = await ibu.fetchEntries(race);
+        if (!list) continue;
+        addAthletes(list, race.gender);
+        state.entries[race.id] = { names: list.map((a) => a.name), at: new Date().toISOString() };
+        save();
+      } catch (e) {
+        console.log(`start list ${race.id}: ${e.message}`);
+      }
+    }
+
     // World Cup standings after every individual race (also the ones before we started)
     for (const race of INDIVIDUAL_WC) {
       const age = now - Date.parse(race.startSwiss);
@@ -467,6 +494,17 @@ async function pollResults() {
     }
   } finally {
     polling = false;
+  }
+}
+
+function addAthletes(list, gender) {
+  const known = new Set(allAthletes().map((a) => a.ibuId || `${a.nation}|${a.name}`));
+  for (const a of list) {
+    const key = a.ibuId || `${a.nation}|${a.name}`;
+    if (known.has(key) || allAthletes().some((x) => x.name === a.name && x.nation === a.nation)) continue;
+    state.extraAthletes.push({ name: a.name, nation: a.nation, gender, ibuId: a.ibuId, added: new Date().toISOString().slice(0, 10) });
+    known.add(key);
+    if (!NATIONS[a.nation]) NATIONS[a.nation] = a.nation;
   }
 }
 

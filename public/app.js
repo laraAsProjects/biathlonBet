@@ -50,7 +50,7 @@
   // ---------- picker: type to search athletes or nations ----------
 
   // kind: "athlete" | "nation"; gender: "W" | "M" | null; onlyNation: limit athletes to one nation
-  function picker({ kind, gender, onlyNation, value, placeholder, onChange }) {
+  function picker({ kind, gender, onlyNation, onlyNames, value, placeholder, onChange }) {
     const el = h(`<div class="pick"><span class="pflag"></span><input type="text" autocomplete="off" autocapitalize="words" spellcheck="false"><ul hidden></ul></div>`);
     const input = el.querySelector("input"), list = el.querySelector("ul"), pflag = el.querySelector(".pflag");
     input.placeholder = placeholder || (kind === "nation" ? "Nation…" : "Name…");
@@ -63,7 +63,8 @@
 
     const items = () => {
       if (kind === "nation") return Object.keys(S.nations).map((c) => ({ value: c, text: nationName(c), sub: c, nation: c }));
-      return S.athletes.filter((a) => (!gender || a.gender === gender) && (!onlyNation || a.nation === onlyNation)).map((a) => ({ value: a.name, text: a.name, sub: a.nation, nation: a.nation }));
+      const start = onlyNames ? new Set(onlyNames) : null;
+      return S.athletes.filter((a) => (!gender || a.gender === gender) && (!onlyNation || a.nation === onlyNation) && (!start || start.has(a.name))).map((a) => ({ value: a.name, text: a.name, sub: a.nation, nation: a.nation }));
     };
     // Nothing typed: the whole list, athletes grouped by nation (big nations first), to scroll through.
     // Typing filters it.
@@ -139,7 +140,7 @@
       el.getValue = () => cur;
       return el;
     }
-    return picker({ kind: q.type, gender: race.gender === "X" ? null : race.gender, onlyNation: q.nation, value, onChange });
+    return picker({ kind: q.type, gender: race.gender === "X" ? null : race.gender, onlyNation: q.nation, onlyNames: S.entries?.[race.id], value, onChange });
   }
 
   const showAnswer = (q, v) => {
@@ -255,7 +256,7 @@
     };
     ["🥇", "🥈", "🥉"].forEach((medal, i) => {
       const li = h(`<li><span class="medal">${medal}</span></li>`);
-      li.append(picker({ kind: team ? "nation" : "athlete", gender, value: podium[i], onChange: (v) => { podium[i] = v; changed(); } }));
+      li.append(picker({ kind: team ? "nation" : "athlete", gender, onlyNames: item.id ? S.entries?.[item.id] : null, value: podium[i], onChange: (v) => { podium[i] = v; changed(); } }));
       ol.append(li);
     });
     f.append(h(`<p class="warn dup" hidden>Zweimal dieselbe Wahl.</p>`));
@@ -297,7 +298,7 @@
     const q = S.questions[race.id];
     const lock = S.locks[race.id], result = S.results[race.id];
     const el = h(`<div><a class="back" href="#/">‹ Rennen</a>
-      <section class="card head"><h1>${esc(raceTitle(race))}</h1><p class="muted">${esc(race.venue)} · ${when(race)}${race.distance ? " · " + esc(race.distance) : ""}${race.timeUnverified ? " · Zeit ungeprüft" : ""}</p></section></div>`);
+      <section class="card head"><h1>${esc(raceTitle(race))}</h1><p class="muted">${esc(race.venue)} · ${when(race)}${race.distance ? " · " + esc(race.distance) : ""}${race.timeUnverified ? " · Zeit ungeprüft" : ""}</p>${S.entries?.[race.id] ? `<p class="muted small">✓ offizielle Startliste (${S.entries[race.id].length} am Start)</p>` : race.team ? "" : `<p class="muted small">Startliste noch nicht veröffentlicht – Auswahl aus allen Weltcup-Teilnehmenden</p>`}</section></div>`);
 
     if (!lock) {
       const card = h(`<section class="card"></section>`);
