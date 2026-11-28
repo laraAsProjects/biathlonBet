@@ -6,7 +6,7 @@
 //   data/config.json    password + secret (+ optional point overrides) - never committed
 //   data/state.json     players, bets, locks, results - never committed
 //
-// Bets are open until someone presses "📺 Wir schauen" for that race (even after the
+// Bets are open until someone presses "📺 Los geht's!" for that race (even after the
 // race really started: we often watch later). The lock closes both bets; only then
 // the other person's picks become visible.
 
@@ -248,7 +248,7 @@ function readBody(req, limit = 4000) {
 //   POST /api/me               {id}         "that's me" (switch, on trust)
 //   POST /api/rename           {name}
 //   POST /api/bet              {id, podium, bonus}
-//   POST /api/lock             {id}         "📺 Wir schauen"
+//   POST /api/lock             {id}         "📺 Los geht's!" (lock)
 //   POST /api/unlock           {id}         only while no result is entered
 //   POST /api/result           {id, podium, bonus}   (after the lock)
 //   POST /api/reroll           {id}         other bonus question (before anyone answered it)
@@ -329,7 +329,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/result") {
       if (item.overall) return send(res, 400, "Gesamtweltcup über /api/standings");
-      if (!state.locks[item.id]) return send(res, 409, "Erst sperren (📺 Wir schauen)");
+      if (!state.locks[item.id]) return send(res, 409, "Erst sperren (📺 Los geht's!)");
       const podium = cleanPodium(body.podium);
       if (!podium.some(Boolean) && !cleanText(body.bonus)) delete state.results[item.id];
       else state.results[item.id] = { podium, bonus: cleanText(body.bonus), at: new Date().toISOString(), by: me.id };

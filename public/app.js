@@ -65,19 +65,32 @@
       if (kind === "nation") return Object.keys(S.nations).map((c) => ({ value: c, text: nationName(c), sub: c, nation: c }));
       return S.athletes.filter((a) => (!gender || a.gender === gender) && (!onlyNation || a.nation === onlyNation)).map((a) => ({ value: a.name, text: a.name, sub: a.nation, nation: a.nation }));
     };
+    // Nothing typed: the whole list, athletes grouped by nation (big nations first), to scroll through.
+    // Typing filters it.
+    const BIG = ["NOR", "FRA", "GER", "SWE", "ITA", "SUI", "AUT"];
+    const nationRank = (c) => (BIG.includes(c) ? BIG.indexOf(c) : 100);
+    const byNation = (a, b) => nationRank(a.nation) - nationRank(b.nation) || nationName(a.nation).localeCompare(nationName(b.nation), "de") || a.text.localeCompare(b.text, "de");
     function suggest() {
-      const q = norm(input.value);
+      const q = norm(input.value === label(current) ? "" : input.value);
       const words = q.split(/\s+/).filter(Boolean);
-      const all = items();
-      const hits = (q ? all.filter((it) => words.every((w) => norm(it.text + " " + it.sub + " " + nationName(it.nation)).includes(w))) : all).slice(0, 8);
-      list.innerHTML = hits.map((it, i) => `<li data-i="${i}">${flag(it.nation)} ${esc(it.text)} <small>${esc(it.sub)}</small></li>`).join("") || `<li class="none">${kind === "nation" ? "Keine Nation gefunden" : "Nicht in der Liste – wird so übernommen"}</li>`;
+      const all = items().sort(byNation);
+      const hits = q ? all.filter((it) => words.every((w) => norm(it.text + " " + it.sub + " " + nationName(it.nation)).includes(w))) : all;
+      let html = "", lastNation = null;
+      hits.forEach((it, i) => {
+        if (kind === "athlete" && !q && it.nation !== lastNation) html += `<li class="grp">${flag(it.nation)} ${esc(nationName(it.nation))}</li>`;
+        lastNation = it.nation;
+        html += `<li data-i="${i}">${flag(it.nation)} ${esc(it.text)}${kind === "nation" || !q ? "" : ` <small>${esc(it.sub)}</small>`}</li>`;
+      });
+      list.innerHTML = html || `<li class="none">${kind === "nation" ? "Keine Nation gefunden" : "Nicht in der Liste – wird so übernommen"}</li>`;
       list.hidden = false;
-      list.querySelectorAll("li[data-i]").forEach((li) => li.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
+      list.scrollTop = 0;
+      list.querySelectorAll("li[data-i]").forEach((li) => li.addEventListener("click", () => {
         set(hits[li.dataset.i].value);
         input.blur();
       }));
     }
+    // keep the focus in the field while tapping/scrolling the list (otherwise it closes)
+    list.addEventListener("mousedown", (e) => e.preventDefault());
     function set(v) {
       const changed = v !== current;
       current = v; show(); list.hidden = true;
@@ -86,7 +99,7 @@
     input.addEventListener("focus", () => { input.select(); suggest(); });
     input.addEventListener("input", suggest);
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector("li[data-i]"); if (first && input.value) first.dispatchEvent(new Event("pointerdown")); else input.blur(); }
+      if (e.key === "Enter") { e.preventDefault(); const first = list.querySelector("li[data-i]"); if (first && input.value) first.click(); else input.blur(); }
       if (e.key === "Escape") input.blur();
     });
     input.addEventListener("blur", () => {
@@ -180,7 +193,7 @@
     const b = myBet(race.id);
     const mineDone = (b.podium || []).filter(Boolean).length === 3;
     const otherDone = others().some((o) => (S.bets[race.id] || {})[o.id]?.done || (S.bets[race.id] || {})[o.id]?.podium?.filter(Boolean).length === 3);
-    return `<span class="chip ${mineDone ? "ok" : "todo"}">${mineDone ? "✓ getippt" : "tippen"}</span>${otherDone ? `<span class="chip other" title="Partner hat getippt">👀</span>` : ""}`;
+    return `${otherDone ? `<span class="chip other" title="${esc(others()[0]?.name || "")} hat getippt">👀</span>` : ""}<span class="chip ${mineDone ? "ok" : "todo"}" title="${mineDone ? "getippt" : "noch tippen"}">${mineDone ? "✔️" : "✏️"}</span>`;
   }
 
   function viewRaces() {
@@ -289,7 +302,7 @@
       card.append(h(`<p class="saved muted small">${(S.bets[race.id] || {})[S.me] ? "gespeichert ✓" : "wird automatisch gespeichert"}</p>`));
       const answered = Object.values(S.bets[race.id] || {}).some((b) => b.bonus || b.hidden);
       if (q && !answered) {
-        const rr = h(`<button type="button" class="link">🎲 andere Bonusfrage</button>`);
+        const rr = h(`<button type="button" class="link" title="Geht, bis jemand die Bonusfrage beantwortet hat">🎲 andere Bonusfrage (doofe Frage?)</button>`);
         rr.onclick = () => post("/api/reroll", { id: race.id });
         card.append(rr);
       }
@@ -298,12 +311,12 @@
         card.append(h(`<p class="partner">${esc(o.name)}: ${ob?.done ? "hat getippt ✓" : ob ? "tippt gerade…" : "noch kein Tipp"}</p>`));
       }
       el.append(card);
-      const lk = h(`<button type="button" class="lockbtn">📺 Wir schauen</button>`);
+      const lk = h(`<button type="button" class="lockbtn">📺 Los geht's!</button>`);
       lk.onclick = async () => {
         if (!confirm("Tipps für beide sperren? Danach seht ihr die Tipps des anderen.")) return;
         await post("/api/lock", { id: race.id });
       };
-      el.append(lk, h(`<p class="muted small center">Sperrt die Tipps von euch beiden – drückt es, wenn ihr anfangt zu schauen.</p>`));
+      el.append(lk, h(`<p class="muted small center">Drückt es, wenn ihr anfangt zu schauen: sperrt die Tipps von euch beiden.</p>`));
       return el;
     }
 
@@ -394,14 +407,31 @@
     if (curRace) el.append(h(big(`${esc(curRace.venue)}`, sc.perEvent[cur] || {}, "Dieses Rennwochenende")));
     el.append(h(big("Wenn jetzt Saisonende wäre", sc.ifEndedNow, "Mit dem aktuellen Gesamtweltcup-Stand (Tab 🌍).")));
 
-    const rows = S.races.filter((r) => S.results[r.id]).reverse().map((r) => `<tr><td><a href="#/r/${encodeURIComponent(r.id)}">${fmt(r.startSwiss, { day: "numeric", month: "numeric" })} ${esc(raceTitle(r))}</a></td>${ps.map((p) => `<td>${sc.perRace[r.id]?.[p.id]?.total ?? 0}</td>`).join("")}</tr>`).join("");
-    if (rows) el.append(h(`<section class="card"><h2>Alle Rennen</h2><div class="tablewrap"><table class="list"><thead><tr><th></th>${ps.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`));
+    // Details: every weekend, every race, how the points came about
+    const doneEvents = evKeys.filter((k) => sc.perEvent[k]).reverse();
+    if (doneEvents.length) {
+      const sec = h(`<section class="card"><h2>Details pro Rennen</h2></section>`);
+      for (const k of doneEvents) {
+        const races = S.races.filter((r) => eventKey(r) === k && S.results[r.id]);
+        const parts = (s) => {
+          if (!s) return "0";
+          const pod = s.lines.filter(Boolean).join("+") || "0";
+          return `${s.total}<small>Podest ${pod}${s.allThree ? "+" + s.allThree : ""} · Bonus ${s.bonus}</small>`;
+        };
+        const rows = races.map((r) => `<tr><td><a href="#/r/${encodeURIComponent(r.id)}">${fmt(r.startSwiss, { weekday: "short", day: "numeric", month: "numeric" })} ${esc(raceTitle(r))}</a></td>${ps.map((p) => `<td>${parts(sc.perRace[r.id]?.[p.id])}</td>`).join("")}</tr>`).join("");
+        const d = h(`<details class="evd"><summary><span>${esc(races[0].venue)}</span><span class="sumpts">${ps.map((p) => `${esc(p.name)} ${sc.perEvent[k][p.id] || 0}`).join(" · ")}</span></summary>
+          <div class="tablewrap"><table class="list"><thead><tr><th></th>${ps.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></details>`);
+        sec.append(d);
+      }
+      sec.append(h(`<p class="muted small">Tippe auf ein Rennen für alle Tipps und das Ergebnis.</p>`));
+      el.append(sec);
+    }
     const P = S.points;
     el.append(h(`<section class="card rules"><h2>Punkte</h2><ul>
       <li>Podest: <b>${P.race.exact}</b> richtiger Platz · <b>${P.race.onPodium}</b> auf dem Podest, falscher Platz · <b>+${P.race.allThree}</b> alle drei genau richtig</li>
       <li>Bonusfrage: <b>${P.bonus.exact}</b> genau richtig · bei Zahlen ohne Treffer: <b>${P.bonus.closest}</b> für wer näher dran ist</li>
       <li>Gesamtweltcup Saisonstart: <b>${P.overallStart.exact}</b> / <b>${P.overallStart.onPodium}</b> · Saisonhälfte: <b>${P.overallMid.exact}</b> / <b>${P.overallMid.onPodium}</b></li>
-      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Wir schauen“.</li></ul></section>`));
+      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Los geht's!“.</li></ul></section>`));
     return el;
   }
 
