@@ -6,7 +6,8 @@
   // ---------- helpers ----------
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  // "Öberg" also finds the official spelling "Oeberg"
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
   const ISO2 = { GER: "DE", SUI: "CH", NOR: "NO", SWE: "SE", FRA: "FR", ITA: "IT", AUT: "AT", FIN: "FI", CZE: "CZ", SLO: "SI", UKR: "UA", USA: "US", CAN: "CA", EST: "EE", POL: "PL", BUL: "BG", SVK: "SK", LAT: "LV", LTU: "LT", KAZ: "KZ", BEL: "BE", JPN: "JP", CHN: "CN", KOR: "KR", ROU: "RO", MDA: "MD", CRO: "HR", GBR: "GB", AUS: "AU", DEN: "DK", NED: "NL", ESP: "ES", HUN: "HU", SRB: "RS", GRE: "GR", MGL: "MN", ISL: "IS", IRL: "IE", ARG: "AR", BRA: "BR", TUR: "TR", AND: "AD", BIH: "BA", MKD: "MK", MNE: "ME", GEO: "GE", ARM: "AM", KGZ: "KG", IND: "IN", CHI: "CL", NZL: "NZ", RSA: "ZA", LIE: "LI", MON: "MC", LUX: "LU", POR: "PT", ISR: "IL", BLR: "BY", RUS: "RU", GRL: "GL" };
