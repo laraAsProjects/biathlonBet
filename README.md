@@ -74,11 +74,28 @@ npm start                                  # http://localhost:3000
 
 ## Server
 
+Runs at https://biathlon.laraas.ch since 28.11.2026 (Lara's VPS, Docker, Caddy for HTTPS).
+The setup on the server is `~/server/` with `.env` (`DOMAIN=laraas.ch`) plus the two
+files from `deploy/` (Caddy + this app). Bets and the password live in the Docker volume
+`server_biathlon_data` (`config.json`, `state.json`, `backups/`); updates never touch it.
+
+**Update after a change** (on the server, in `~/server`):
+
 ```sh
-docker build -t biathlon-bet .
-docker run -d --name biathlon-bet -p 3000:3000 -v /srv/biathlon-bet/data:/data --restart unless-stopped biathlon-bet
+docker compose build biathlon && docker compose up -d
 ```
 
-`/srv/biathlon-bet/data` holds `config.json` (and `state.json` is created there).
-Put it behind HTTPS (reverse proxy); the login cookie gets `Secure` when the
-proxy sends `X-Forwarded-Proto: https`. Back up `state.json`: it's all the bets.
+**Set a new password** (on the server, in `~/server`, one line at a time):
+
+```sh
+read -r -p "Passwort: " P; echo "Gespeichert wird: [$P]"
+printf '{"secret":"%s","password":"%s"}\n' "$(openssl rand -hex 24)" "$P" > config.json
+docker compose cp config.json biathlon:/data/config.json
+docker compose restart biathlon && rm config.json && clear && echo fertig
+```
+
+**Logs** (never show results): `docker compose logs --tail 20 biathlon`
+
+Lessons from the first setup: the provider's own firewall (Infomaniak Manager → VPS → Firewall)
+must allow TCP 80 and 443, otherwise Caddy can't get a certificate; long pasted
+command blocks break in the terminal, so `deploy/` files are downloaded with `curl` instead.
