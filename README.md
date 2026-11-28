@@ -14,10 +14,14 @@ men) at the start of the season and again at mid-season. The page is in German.
   presses **"🏁 Ergebnis zeigen"** after watching.
 - **Login:** one shared password, then "Wer bist du?": each person types their
   name the first time, and the browser remembers it (cookie). Switching is on trust.
-- **Results** are entered after watching (podium + bonus answer); the app
-  calculates the points. Automatic import from the official IBU result PDFs
-  is the next step (see `ROADMAP.md`).
-- **No dependencies:** plain Node.js (>= 18). Password, names and bets are
+- **Results come automatically.** From 30 min after the start the server checks
+  the official IBU result PDFs (public, on `ibu.blob.core.windows.net`): every
+  10 min for 6 h, then hourly, for up to 4 days. It fills in the podium and,
+  where possible, the bonus answer (`lib/ibu.js` reads the PDFs, `lib/resolve.js`
+  turns them into answers). If something can't be read, the race page shows
+  "⚠️ … bitte selber eintragen". A result entered by hand is never overwritten.
+  Test the reader: `node scripts/ibu-test.js <raceId>`.
+- **One dependency:** Node.js (>= 20) plus `pdfjs-dist` to read the PDFs. Password, names and bets are
   never part of this repo; they live only in `data/` (gitignored) on the server.
 
 ## Points
@@ -46,6 +50,8 @@ Saisonende wäre".
 | `server.js` | the whole server: login, players, bets, lock, results, scores |
 | `lib/questions.js` | bonus question pool and how questions are assigned to races |
 | `lib/scoring.js` | points calculation |
+| `lib/ibu.js` | reads the official IBU result + analysis PDFs |
+| `lib/resolve.js` | turns them into podium + bonus answer |
 | `points.json` | point weights |
 | `seed/races.json` | all World Cup races of the season (Swiss time) |
 | `seed/athletes.json`, `seed/nations.json` | the World Cup field, for the pickers |
@@ -61,6 +67,7 @@ answered it, "🎲 andere Bonusfrage" swaps it.
 
 ```sh
 cp config.example.json data/config.json   # then edit: secret (long random), password
+npm install
 npm start                                  # http://localhost:3000
 ```
 

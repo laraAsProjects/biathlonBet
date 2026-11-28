@@ -3,7 +3,13 @@
   "private": true,
   "description": "Private betting game for two: podium + one bonus question for every IBU Biathlon World Cup race.",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "ibu-test": "node scripts/ibu-test.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
 }
