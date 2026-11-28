@@ -1,0 +1,4 @@
+# HTTPS certificate + forwarding for the betting app. DOMAIN comes from .env.
+biathlon.{$DOMAIN} {
+	reverse_proxy biathlon:3000
+}

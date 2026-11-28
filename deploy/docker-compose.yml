@@ -1,0 +1,28 @@
+# Starter server setup: Caddy (HTTPS) + Biathlon-Tipp only.
+# Lara's other apps get added to the shared setup in her website project later;
+# this file is only for getting the betting app online on its own.
+#   cd ~/server && docker compose up -d --build
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file: .env            # DOMAIN=...
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # HTTPS certificates
+      - caddy_config:/config
+
+  biathlon:
+    build: https://github.com/laraAsProjects/biathlonBet.git#main
+    restart: unless-stopped
+    volumes:
+      - biathlon_data:/data   # config.json (password), state.json (bets), backups/
+
+volumes:
+  biathlon_data:
+  caddy_data:
+  caddy_config:
