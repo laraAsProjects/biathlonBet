@@ -183,13 +183,20 @@
 
   // ---------- races list ----------
 
+  // hours since the start of a race
+  const hoursSince = (race) => (Date.parse(S.now) - Date.parse(race.startSwiss)) / 3600e3;
+  const missingBonus = (race) => S.results[race.id] && S.questions[race.id] && !S.results[race.id].bonus;
+  const revealed = (race) => !!S.reveals[race.id];
+  const resultLate = (race) => revealed(race) && !S.results[race.id] && hoursSince(race) > 3;
+
   function status(race) {
     const res = S.results[race.id], lock = S.locks[race.id];
     if (res) {
       const mine = S.scores.perRace[race.id]?.[S.me]?.total ?? 0;
-      return `<span class="chip done">✅ +${mine}</span>`;
+      return `${missingBonus(race) ? `<span class="chip warn" title="Bonusantwort fehlt">⚠️</span>` : ""}<span class="chip done">✅ +${mine}</span>`;
     }
-    if (lock) return `<span class="chip live">🔒 gesperrt</span>`;
+    if (lock && !revealed(race)) return `<span class="chip live">📺 läuft</span>`;
+    if (lock) return resultLate(race) ? `<span class="chip warn">⚠️ Ergebnis fehlt</span>` : `<span class="chip live">⏳</span>`;
     const b = myBet(race.id);
     const mineDone = (b.podium || []).filter(Boolean).length === 3;
     const otherDone = others().some((o) => (S.bets[race.id] || {})[o.id]?.done || (S.bets[race.id] || {})[o.id]?.podium?.filter(Boolean).length === 3);
@@ -321,22 +328,45 @@
     }
 
     const scores = S.scores.perRace[race.id];
-    el.append(h(`<section class="card">${result ? "" : `<p class="muted">🔒 Gesperrt ${fmt(lock.at, { hour: "2-digit", minute: "2-digit" })}${player(lock.by) ? " von " + esc(player(lock.by).name) : ""}. Viel Spass beim Schauen!</p>`}${compareTable(race, q, result, scores, S.points.race)}</section>`));
+    if (!revealed(race)) {
+      // watching: both bets visible, no result anywhere
+      el.append(h(`<section class="card"><p class="muted">📺 Gesperrt ${fmt(lock.at, { hour: "2-digit", minute: "2-digit" })}${player(lock.by) ? " von " + esc(player(lock.by).name) : ""}. Viel Spass beim Schauen!</p>${compareTable(race, q, null, null, S.points.race)}</section>`));
+      const rv = h(`<button type="button" class="lockbtn">🏁 Fertig geschaut – Ergebnis zeigen</button>`);
+      rv.onclick = async () => { if (confirm("Ergebnis jetzt anzeigen?")) await post("/api/reveal", { id: race.id }); };
+      const un = h(`<button type="button" class="link center-link">🔓 doch noch nicht – entsperren</button>`);
+      un.onclick = () => post("/api/unlock", { id: race.id });
+      el.append(rv, un);
+      return el;
+    }
+    el.append(h(`<section class="card">${compareTable(race, q, result, scores, S.points.race)}</section>`));
 
     const resCard = h(`<section class="card"></section>`);
     let draft = { podium: [...(result?.podium || ["", "", ""])], bonus: result?.bonus || "" };
-    const form = betForm(race, q, result ? "Ergebnis ändern" : "Ergebnis eintragen", draft, (v) => (draft = v));
+    const form = betForm(race, q, result ? "Ergebnis korrigieren" : "Ergebnis eintragen", draft, (v) => (draft = v));
     const save = h(`<button type="button" class="primary">Ergebnis speichern</button>`);
     save.onclick = async () => { await post("/api/result", { id: race.id, ...draft }); toast("Punkte berechnet"); };
+
     if (result) {
-      // finished race: just the view, no editing
+      if (result.auto) {
+        const src = (result.sources || [])[0];
+        resCard.append(h(`<p class="muted small">Ergebnis automatisch aus der offiziellen IBU-Rangliste${src ? ` (<a href="${esc(src)}" target="_blank" rel="noopener">PDF</a>)` : ""}.</p>`));
+      }
+      if (missingBonus(race)) {
+        resCard.append(h(`<p class="warnbox">⚠️ Die Bonusantwort konnte nicht automatisch gelesen werden – bitte selber eintragen.</p>`), form, save);
+      } else {
+        const d = h(`<details class="fix"><summary>✏️ Ergebnis korrigieren</summary></details>`);
+        d.append(form, save);
+        resCard.append(d);
+      }
+    } else if (resultLate(race)) {
+      resCard.append(h(`<p class="warnbox">⚠️ Das Ergebnis konnte (noch) nicht automatisch geholt werden – bitte selber eintragen.</p>`), form, save);
     } else {
-      resCard.append(form, save);
-      const un = h(`<button type="button" class="link">🔓 doch noch nicht – entsperren</button>`);
-      un.onclick = () => post("/api/unlock", { id: race.id });
-      resCard.append(un);
+      resCard.append(h(`<p class="muted">⏳ Das Ergebnis kommt automatisch, ca. 30 Minuten nach dem Rennen. Einfach später nochmals reinschauen.</p>`));
+      const d = h(`<details class="fix"><summary>✏️ selber eintragen</summary></details>`);
+      d.append(form, save);
+      resCard.append(d);
     }
-    if (!result) el.append(resCard);
+    el.append(resCard);
     return el;
   }
 
@@ -429,7 +459,7 @@
       <li>Podest: <b>${P.race.exact}</b> richtiger Platz · <b>${P.race.onPodium}</b> auf dem Podest, falscher Platz · <b>+${P.race.allThree}</b> alle drei genau richtig</li>
       <li>Bonusfrage: <b>${P.bonus.exact}</b> genau richtig · bei Zahlen ohne Treffer: <b>${P.bonus.closest}</b> für wer näher dran ist</li>
       <li>Gesamtweltcup Saisonstart: <b>${P.overallStart.exact}</b> / <b>${P.overallStart.onPodium}</b> · Saisonhälfte: <b>${P.overallMid.exact}</b> / <b>${P.overallMid.onPodium}</b></li>
-      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Los geht's!“.</li></ul></section>`));
+      <li>Kein Tipp = 0 Punkte. Tippen geht bis „📺 Los geht's!“. Das Ergebnis erscheint erst nach „🏁 Fertig geschaut“.</li></ul></section>`));
     return el;
   }
 

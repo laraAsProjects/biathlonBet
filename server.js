@@ -16,6 +16,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { assignQuestions, rerollQuestion } = require("./lib/questions");
 const { scoreRace, podiumPoints } = require("./lib/scoring");
+const { resolve } = require("./lib/resolve");
 
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, "data");
@@ -59,10 +60,26 @@ const OVERALL_BY_ID = Object.fromEntries(OVERALL.map((o) => [o.id, o]));
 // ---------- state ----------
 
 const STATE_FILE = path.join(DATA_DIR, "state.json");
-let state = { players: [], bets: {}, locks: {}, results: {}, questions: {}, standings: {} };
+let state = { players: [], bets: {}, locks: {}, reveals: {}, results: {}, questions: {}, standings: {} };
 if (fs.existsSync(STATE_FILE)) state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) };
 state.questions = assignQuestions(RACES, state.questions, NATIONS, ATHLETES);
 save();
+
+// ---------- backups: one copy per day in data/backups/, the last 60 kept ----------
+// The code can be replaced at any time (new Docker image); data/ is never touched by an update.
+
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+function backup() {
+  if (!fs.existsSync(STATE_FILE)) return;
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const day = new Date().toISOString().slice(0, 10);
+  const file = path.join(BACKUP_DIR, `state-${day}.json`);
+  if (!fs.existsSync(file)) fs.copyFileSync(STATE_FILE, file);
+  const all = fs.readdirSync(BACKUP_DIR).filter((f) => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+  for (const old of all.slice(0, -60)) fs.unlinkSync(path.join(BACKUP_DIR, old));
+}
+backup();
+setInterval(backup, 3600e3);
 
 function save() {
   const tmp = STATE_FILE + ".tmp";
@@ -134,7 +151,7 @@ function computeScores() {
 
   for (const race of RACES) {
     const result = state.results[race.id];
-    if (!result) continue;
+    if (!result || !state.reveals[race.id]) continue; // results stay secret until "🏁 Fertig geschaut"
     const s = scoreRace(race, state.questions[race.id], state.bets[race.id] || {}, result, POINTS);
     perRace[race.id] = s;
     const ev = eventKey(race);
@@ -188,7 +205,8 @@ function publicState(me) {
     questions: state.questions,
     bets: visibleBets,
     locks: state.locks,
-    results: state.results,
+    reveals: state.reveals,
+    results: Object.fromEntries(Object.entries(state.results).filter(([id]) => state.reveals[id])),
     standings: state.standings,
     points: POINTS,
     scores: computeScores(),
@@ -249,7 +267,8 @@ function readBody(req, limit = 4000) {
 //   POST /api/rename           {name}
 //   POST /api/bet              {id, podium, bonus}
 //   POST /api/lock             {id}         "📺 Los geht's!" (lock)
-//   POST /api/unlock           {id}         only while no result is entered
+//   POST /api/unlock           {id}         only before the result is shown
+//   POST /api/reveal           {id}         "🏁 Fertig geschaut": show the result (no spoilers before)
 //   POST /api/result           {id, podium, bonus}   (after the lock)
 //   POST /api/reroll           {id}         other bonus question (before anyone answered it)
 //   POST /api/standings        {gender, podium, final}
@@ -323,16 +342,22 @@ const server = http.createServer(async (req, res) => {
       return ok();
     }
     if (p === "/api/unlock") {
-      if (state.results[item.id]) return send(res, 409, "Ergebnis schon eingetragen");
+      if (state.reveals[item.id]) return send(res, 409, "Ergebnis schon angezeigt");
       delete state.locks[item.id];
+      return ok();
+    }
+    if (p === "/api/reveal") {
+      if (!state.locks[item.id]) return send(res, 409, "Erst sperren (📺 Los geht's!)");
+      if (!state.reveals[item.id]) state.reveals[item.id] = { at: new Date().toISOString(), by: me.id };
       return ok();
     }
     if (p === "/api/result") {
       if (item.overall) return send(res, 400, "Gesamtweltcup über /api/standings");
       if (!state.locks[item.id]) return send(res, 409, "Erst sperren (📺 Los geht's!)");
+      if (!state.reveals[item.id]) state.reveals[item.id] = { at: new Date().toISOString(), by: me.id };
       const podium = cleanPodium(body.podium);
       if (!podium.some(Boolean) && !cleanText(body.bonus)) delete state.results[item.id];
-      else state.results[item.id] = { podium, bonus: cleanText(body.bonus), at: new Date().toISOString(), by: me.id };
+      else state.results[item.id] = { podium, bonus: cleanText(body.bonus), at: new Date().toISOString(), by: me.id, auto: false };
       return ok();
     }
     if (p === "/api/reroll") {
@@ -359,6 +384,50 @@ const server = http.createServer(async (req, res) => {
 function currentPlayerAfter(req, player) {
   return player || null;
 }
+
+// ---------- official results, fetched automatically ----------
+// From 30 min after the start: every 10 min for 6 h, then hourly, for up to 4 days.
+// Works without anyone watching; a race without a result after that shows a warning
+// on the page and can be entered by hand. A result entered by hand is never overwritten.
+
+let ibu = null;
+try { ibu = require("./lib/ibu"); } catch (e) { console.log("lib/ibu.js not available, results only by hand:", e.message); }
+const nextTry = new Map();
+let polling = false;
+
+async function pollResults() {
+  if (!ibu || polling) return;
+  polling = true;
+  try {
+    const now = Date.now();
+    for (const race of RACES) {
+      const start = Date.parse(race.startSwiss);
+      const age = now - start;
+      if (age < 30 * 60e3 || age > 4 * 864e5) continue;
+      const have = state.results[race.id];
+      if (have && (have.auto === false || have.bonus || !state.questions[race.id])) continue; // done
+      if ((nextTry.get(race.id) || 0) > now) continue;
+      nextTry.set(race.id, now + (age < 6 * 3600e3 ? 10 : 60) * 60e3);
+      try {
+        const data = await ibu.fetchRaceData(race);
+        if (!data) continue;
+        const r = resolve(race, state.questions[race.id], data);
+        if (!r) continue;
+        const fresh = state.results[race.id];
+        if (fresh && fresh.auto === false) continue; // entered by hand meanwhile
+        state.results[race.id] = { podium: r.podium, bonus: r.bonus, auto: true, sources: data.sources, at: new Date().toISOString() };
+        save();
+        console.log(`result ${race.id}: ${r.podium.join(", ")} | bonus: ${r.bonus || "(missing)"}`);
+      } catch (e) {
+        console.log(`result ${race.id}: ${e.message}`);
+      }
+    }
+  } finally {
+    polling = false;
+  }
+}
+setInterval(pollResults, 5 * 60e3);
+setTimeout(pollResults, 5e3);
 
 server.listen(PORT, () => {
   console.log(`Biathlon bet on http://localhost:${PORT}  (${RACES.length} races, ${ATHLETES.length} athletes)`);

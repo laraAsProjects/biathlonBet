@@ -20,7 +20,7 @@ const three = (pool) => { const s = new Set(); while (s.size < 3) s.add(pick(poo
 const answer = (q, r) => q.type === "number" ? String(Math.floor(Math.random() * 12)) : q.type === "choice" ? pick(q.options) : q.type === "nation" ? pick(topNations) : pick(q.nation ? athletes.filter((a) => a.nation === q.nation && a.gender === r.gender).map((a) => a.name) : top(r.gender));
 
 const players = [{ id: "demo1", name: "Lara" }, { id: "demo2", name: "Partner" }];
-const state = { players, bets: {}, locks: {}, results: {}, questions: assignQuestions(races, {}, nations, athletes), standings: {} };
+const state = { players, bets: {}, locks: {}, reveals: {}, results: {}, questions: assignQuestions(races, {}, nations, athletes), standings: {} };
 for (const r of races) {
   if (r.date > until) break;
   const pool = r.team ? topNations : top(r.gender);
@@ -33,6 +33,7 @@ for (const r of races) {
     state.bets[r.id][p.id] = { podium: [...new Set(bet)].concat(["", "", ""]).slice(0, 3), bonus: answer(q, r) };
   }
   state.locks[r.id] = { at: r.startSwiss, by: pick(players).id };
+  state.reveals[r.id] = { at: r.startSwiss, by: pick(players).id };
   state.results[r.id] = { podium: res, bonus: Math.random() < 0.3 ? state.bets[r.id].demo1.bonus : answer(q, r) };
 }
 for (const g of ["W", "M"]) {

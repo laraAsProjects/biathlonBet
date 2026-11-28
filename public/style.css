@@ -179,3 +179,7 @@ table.list td:not(:first-child), table.list th:not(:first-child) { text-align: r
 .evd .sumpts { color: var(--cream); }
 .evd table { margin: 4px 0 10px; }
 .evd td small { color: var(--muted); display: block; }
+.chip.warn { background: rgba(255, 159, 67, .25); color: #ffc58a; }
+.warnbox { background: rgba(255, 159, 67, .15); border: 1px solid rgba(255, 159, 67, .5); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+details.fix > summary { font-size: 14px; }
+.center-link { margin: 6px auto 0; }

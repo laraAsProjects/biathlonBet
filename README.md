@@ -10,6 +10,8 @@ men) at the start of the season and again at mid-season. The page is in German.
 - **No lock at race start.** You often watch later, so bets stay open until
   one of you presses **"📺 Los geht's!"**. That locks both bets for that race;
   only then you see the other one's picks.
+- **No spoilers.** Results (and points, leaderboard) stay hidden until one of you
+  presses **"🏁 Fertig geschaut"** after watching.
 - **Login:** one shared password, then "Wer bist du?": each person types their
   name the first time, and the browser remembers it (cookie). Switching is on trust.
 - **Results** are entered after watching (podium + bonus answer); the app
